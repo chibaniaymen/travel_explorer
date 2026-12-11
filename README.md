@@ -2,7 +2,9 @@
 
 A Flutter app to explore countries, check live weather and convert a travel
 budget, and plan your own trips.
-Polytech INTL 2026/2027 · Licence Informatique 3 · Atelier Flutter.
+Chibeni Aymen, 3GLSI
+Polytech INTL 2026/2027
+Atelier Flutter.
 
 ## Screenshots
 
