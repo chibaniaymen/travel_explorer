@@ -1,0 +1,14 @@
+# Flutter / Dart
+.dart_tool/
+.idea/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+*.iml
+pubspec.lock
+
+# Secrets: NEVER commit your API key
+env.json
