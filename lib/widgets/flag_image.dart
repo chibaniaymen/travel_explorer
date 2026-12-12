@@ -18,12 +18,13 @@ class FlagImage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Image.network(
       url,
+      key: ValueKey(url), // new URL = new image, never a recycled one
       webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
       fit: fit,
       width: width,
       height: height,
       errorBuilder: (context, error, stack) =>
-          const Center(child: Icon(Icons.flag_outlined, size: 40)),
+      const Center(child: Icon(Icons.flag_outlined, size: 40)),
       loadingBuilder: (context, child, progress) => progress == null
           ? child
           : const Center(child: CircularProgressIndicator(strokeWidth: 2)),
