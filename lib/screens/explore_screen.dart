@@ -1,83 +1,122 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/countries_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/theme_provider.dart';
+import '../utils/format.dart';
 import '../widgets/country_card.dart';
+import '../widgets/country_grid.dart';
 import '../widgets/error_view.dart';
 import '../widgets/filter_bar.dart';
-import 'my_trips_screen.dart';
+import '../widgets/offline_banner.dart';
+import 'detail_screen.dart';
 
+/// Grid of countries: loading skeleton / error / offline banner / results.
 class ExploreScreen extends StatelessWidget {
   const ExploreScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final countries = context.watch<CountriesProvider>();
-    final favCount = context.watch<FavoritesProvider>().count;
+    final p = context.watch<CountriesProvider>();
+    final favorites = context.watch<FavoritesProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Travel Explorer'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset('assets/icon.png', width: 32, height: 32),
+            ),
+            const SizedBox(width: 10),
+            const Text('Travel Explorer'),
+          ],
+        ),
         actions: [
           IconButton(
-            tooltip: 'Toggle theme',
+            tooltip: 'Surprise me',
+            icon: const Icon(Icons.casino_outlined),
+            onPressed: p.status == Status.done
+                ? () => _surprise(context, p, favorites)
+                : null,
+          ),
+          IconButton(
+            tooltip: isDark ? 'Light mode' : 'Dark mode',
             icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
             onPressed: () =>
                 context.read<ThemeProvider>().toggle(isDark: isDark),
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: IconButton(
-              tooltip: 'My Trips',
-              icon: Badge.count(
-                count: favCount,
-                isLabelVisible: favCount > 0,
-                child: const Icon(Icons.favorite),
-              ),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const MyTripsScreen()),
-              ),
-            ),
+        ],
+      ),
+      body: switch (p.status) {
+        Status.loading => const SkeletonGrid(),
+        Status.error => ErrorView(
+            message: p.error?.message ?? 'Something went wrong',
+            onRetry: (p.error?.canRetry ?? true)
+                ? () => context.read<CountriesProvider>().load()
+                : null,
           ),
-        ],
-      ),
-      body: Column(
-        children: [
-          const FilterBar(),
-          Expanded(child: _buildBody(context, countries)),
-        ],
-      ),
+        Status.done => _Results(provider: p, favorites: favorites),
+      },
     );
   }
 
-  Widget _buildBody(BuildContext context, CountriesProvider p) {
-    switch (p.status) {
-      case Status.loading:
-        return const Center(child: CircularProgressIndicator());
+  /// Opens a random country among the ones currently shown.
+  void _surprise(
+      BuildContext context, CountriesProvider p, FavoritesProvider favorites) {
+    final list = p.visible(favorites.isFavorite);
+    if (list.isEmpty) return;
+    final country = list[Random().nextInt(list.length)];
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => DetailScreen(country: country)),
+    );
+  }
+}
 
-      case Status.error:
-        {
-          final e = p.error;
-          return ErrorView(
-            message: e?.message ?? 'Something went wrong',
-            onRetry: (e?.canRetry ?? true)
-                ? () => context.read<CountriesProvider>().load()
-                : null,
-          );
-        }
+class _Results extends StatelessWidget {
+  const _Results({required this.provider, required this.favorites});
 
-      case Status.done:
-        {
-          final list = p.filtered;
-          return RefreshIndicator(
-            onRefresh: () => _refresh(context),
+  final CountriesProvider provider;
+  final FavoritesProvider favorites;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = provider.visible(favorites.isFavorite);
+    final banner = provider.notice ?? provider.refreshError;
+    final updated = provider.lastUpdated;
+
+    return Column(
+      children: [
+        if (banner != null) OfflineBanner(message: banner),
+        const FilterBar(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Row(
+            children: [
+              Text('${list.length} countries',
+                  style: Theme.of(context).textTheme.labelLarge),
+              const Spacer(),
+              if (updated != null)
+                Text(
+                  'Updated ${timeAgo(DateTime.now().difference(updated))}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () =>
+                context.read<CountriesProvider>().load(refresh: true),
             child: list.isEmpty
                 ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
+                    // a scrollable child is needed for pull to refresh
                     children: const [
                       SizedBox(height: 120),
                       Center(child: Text('No country matches your filters')),
@@ -85,32 +124,18 @@ class ExploreScreen extends StatelessWidget {
                   )
                 : GridView.builder(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(12),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 200,
-                      childAspectRatio: 0.9,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                    ),
+                    padding: const EdgeInsets.all(16),
+                    gridDelegate: countryGridDelegate,
                     itemCount: list.length,
-                    itemBuilder: (_, i) => CountryCard(
+                    itemBuilder: (context, i) => CountryCard(
                       key: ValueKey(list[i].code),
                       country: list[i],
+                      heroTag: 'flag-${list[i].code}',
                     ),
                   ),
-          );
-        }
-    }
-  }
-
-  Future<void> _refresh(BuildContext context) async {
-    final provider = context.read<CountriesProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-    await provider.load(refresh: true);
-    final msg = provider.refreshError;
-    if (msg != null) {
-      messenger.showSnackBar(SnackBar(content: Text('Refresh failed: $msg')));
-    }
+          ),
+        ),
+      ],
+    );
   }
 }

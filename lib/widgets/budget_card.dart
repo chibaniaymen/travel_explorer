@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../models/country.dart';
-import '../services/api_exception.dart';
+import '../models/status.dart';
+import '../providers/budget_provider.dart';
+import '../providers/loadable.dart';
 import '../services/currency_service.dart';
+import '../utils/format.dart';
 import 'error_view.dart';
+import 'section_card.dart';
 
-/// PERSONAL TWIST: "Trip budget".
-/// Converts a daily budget (in your home currency) into the destination's
-/// currency with Frankfurter. If the currency is not supported (e.g. TND),
-/// a clear message is shown instead of a crash.
+/// PERSONAL TWIST: daily budget in the home currency -> destination currency.
 class BudgetCard extends StatefulWidget {
   const BudgetCard({super.key, required this.country});
 
@@ -19,166 +22,163 @@ class BudgetCard extends StatefulWidget {
 }
 
 class _BudgetCardState extends State<BudgetCard> {
-  final _service = CurrencyService();
-  final _dailyCtrl = TextEditingController(text: '100');
-  final _daysCtrl = TextEditingController(text: '7');
+  late final TextEditingController _daily;
 
-  Map<String, String>? _supported;
-  String _home = 'EUR';
-  double? _rate;
-  bool _loading = true;
-  ApiException? _error;
+  static String _text(double v) => v == v.roundToDouble()
+      ? v.toStringAsFixed(0)
+      : v.toStringAsFixed(2);
 
   @override
   void initState() {
     super.initState();
-    _load();
+    final budget = context.read<BudgetProvider>();
+    _daily = TextEditingController(text: _text(budget.daily));
+    final target = widget.country.currencyCode;
+    if (target != null) budget.loadQuote(target);
   }
 
   @override
   void dispose() {
-    _dailyCtrl.dispose();
-    _daysCtrl.dispose();
+    _daily.dispose();
     super.dispose();
-  }
-
-  Future<void> _load() async {
-    final target = widget.country.currencyCode;
-    try {
-      final supported = await _service.fetchSupported();
-      double? rate;
-      if (target != null && supported.containsKey(target)) {
-        rate = await _service.fetchRate(from: _home, to: target);
-      }
-      if (!mounted) return;
-      setState(() {
-        _supported = supported;
-        _rate = rate;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = ApiException.from(e);
-        _loading = false;
-      });
-    }
-  }
-
-  void _reload() {
-    setState(() {
-      _loading = true;
-      _error = null;
-      _rate = null;
-    });
-    _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Trip budget', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            _body(),
-          ],
-        ),
+    final target = widget.country.currencyCode;
+    if (target == null) {
+      return const SectionCard(
+        title: 'Trip budget',
+        icon: Icons.payments_outlined,
+        child: Text('No currency known for this country.'),
+      );
+    }
+
+    final budget = context.watch<BudgetProvider>();
+    final quote = budget.quoteFor(target);
+    final home = budget.currencies.containsKey(budget.home)
+        ? budget.home
+        : budget.currencies.keys.first;
+
+    return SectionCard(
+      title: 'Trip budget',
+      icon: Icons.payments_outlined,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DropdownButton<String>(
+            isExpanded: true,
+            value: home,
+            items: [
+              for (final entry in budget.currencies.entries)
+                DropdownMenuItem(
+                  value: entry.key,
+                  child: Text(
+                    '${entry.key} · ${entry.value}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (code) {
+              if (code == null) return;
+              final read = context.read<BudgetProvider>();
+              read.setHome(code);
+              read.loadQuote(target);
+            },
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _daily,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                  ],
+                  decoration: InputDecoration(
+                    labelText: 'Per day',
+                    suffixText: home,
+                    isDense: true,
+                    border: const OutlineInputBorder(),
+                  ),
+                  onChanged: (v) {
+                    final value = double.tryParse(v.replaceAll(',', '.'));
+                    if (value != null && value > 0) {
+                      context.read<BudgetProvider>().setDaily(value);
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'One day less',
+                onPressed: budget.days > 1
+                    ? () => context.read<BudgetProvider>().setDays(budget.days - 1)
+                    : null,
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text('${budget.days} d'),
+              IconButton(
+                tooltip: 'One day more',
+                onPressed: budget.days < 365
+                    ? () => context.read<BudgetProvider>().setDays(budget.days + 1)
+                    : null,
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _result(context, budget, quote, home, target),
+        ],
       ),
     );
   }
 
-  Widget _body() {
-    final target = widget.country.currencyCode;
+  Widget _result(BuildContext context, BudgetProvider budget,
+      Loadable<Quote> quote, String home, String target) {
+    switch (quote.status) {
+      case Status.loading:
+        return const Center(child: CircularProgressIndicator());
+      case Status.error:
+        final error = quote.error;
+        return ErrorView(
+          message: error?.message ?? 'Exchange rate unavailable',
+          onRetry: (error?.canRetry ?? false)
+              ? () => context
+                  .read<BudgetProvider>()
+                  .loadQuote(target, force: true)
+              : null,
+        );
+      case Status.done:
+        final q = quote.data!;
+        final perDay = budget.daily * q.rate;
+        final total = perDay * budget.days;
+        final textTheme = Theme.of(context).textTheme;
 
-    if (_loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    final error = _error;
-    if (error != null) {
-      return ErrorView(
-        message: error.message,
-        onRetry: error.canRetry ? _reload : null,
-      );
-    }
-    if (target == null) {
-      return const Text('No currency data for this country.');
-    }
-    final supported = _supported ?? {};
-    if (!supported.containsKey(target)) {
-      return Text('$target is not supported by Frankfurter, '
-          'so no conversion is available for this country.');
-    }
-    final rate = _rate;
-    if (rate == null) return const SizedBox.shrink();
-
-    final daily = double.tryParse(_dailyCtrl.text.replaceAll(',', '.'));
-    final days = int.tryParse(_daysCtrl.text);
-    final codes = supported.keys.toList()..sort();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: TextField(
-                controller: _dailyCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
-                  labelText: 'Daily budget',
-                  isDense: true,
-                  border: OutlineInputBorder(),
-                ),
-                onChanged: (_) => setState(() {}),
-              ),
+            Text('${formatMoney(budget.daily)} $home / day ≈ '
+                '${formatMoney(perDay)} $target'),
+            const SizedBox(height: 4),
+            Text(
+              'Trip total: ${formatMoney(total)} $target',
+              style: textTheme.titleLarge,
             ),
-            const SizedBox(width: 12),
-            DropdownButton<String>(
-              value: _home,
-              items: [
-                for (final c in codes)
-                  DropdownMenuItem(value: c, child: Text(c)),
-              ],
-              onChanged: (v) {
-                if (v == null) return;
-                _home = v;
-                _reload();
-              },
+            Text(
+              '(${formatMoney(budget.daily * budget.days)} $home for '
+              '${budget.days} days)',
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '1 $home = ${q.rate.toStringAsFixed(4)} $target · ${q.source}'
+              '${q.date != null ? ' · ${q.date}' : ''}',
+              style: textTheme.bodySmall,
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: 140,
-          child: TextField(
-            controller: _daysCtrl,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Days',
-              isDense: true,
-              border: OutlineInputBorder(),
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text('1 $_home = ${rate.toStringAsFixed(4)} $target'),
-        if (daily != null)
-          Text(
-            '${daily.toStringAsFixed(2)} $_home / day ≈ '
-            '${(daily * rate).toStringAsFixed(2)} $target / day',
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-        if (daily != null && days != null && days > 0)
-          Text('Trip total ($days days): '
-              '${(daily * days).toStringAsFixed(2)} $_home ≈ '
-              '${(daily * days * rate).toStringAsFixed(2)} $target'),
-      ],
-    );
+        );
+    }
   }
 }

@@ -4,6 +4,13 @@ import 'package:http/http.dart' as http;
 
 import 'api_exception.dart';
 
+/// The shape of `http.get`. Services receive it in their constructor, so the
+/// unit tests can give them a fake instead of calling the real internet.
+typedef HttpGet = Future<http.Response> Function(
+  Uri url, {
+  Map<String, String>? headers,
+});
+
 /// Anything other than 200 is NOT data. Never auto-retry 4xx errors.
 void checkStatus(http.Response res) {
   final code = res.statusCode;

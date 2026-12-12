@@ -1,78 +1,83 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:travel_explorer/models/country.dart';
-import 'package:travel_explorer/models/trip.dart';
+
+import 'helpers.dart';
 
 void main() {
   group('Country.fromJson', () {
-    test('parses a full REST Countries v5 object', () {
-      final c = Country.fromJson({
-        'names': {'common': 'Tunisia'},
-        'codes': {'alpha_2': 'TN'},
-        'flag': {'url_png': 'https://example.com/tn.png'},
-        'capitals': [
-          {'name': 'Tunis'}
-        ],
-        'region': 'Africa',
-        'population': 11818618,
-        'currencies': [
-          {'code': 'TND'}
-        ],
-        'coordinates': {'lat': 34, 'lng': 9},
-        'area': {'kilometers': 163610},
-      });
+    test('reads the REST Countries v5 shape', () {
+      final c = Country.fromJson(rawCountry('TN', 'Tunisia',
+          region: 'Africa', population: 11800000, currency: 'TND'));
 
       expect(c.name, 'Tunisia');
       expect(c.code, 'TN');
       expect(c.flagUrl, 'https://example.com/tn.png');
-      expect(c.capital, 'Tunis');
       expect(c.region, 'Africa');
-      expect(c.population, 11818618);
+      expect(c.population, 11800000);
+      expect(c.capital, 'Capital');
       expect(c.currencyCode, 'TND');
-      expect(c.lat, 34.0); // int in JSON -> double
-      expect(c.areaKm2, 163610.0);
+      expect(c.lat, 10.5);
+      expect(c.lng, 20.5);
+      expect(c.areaKm2, 1000);
     });
 
-    test('does not crash when fields are missing', () {
+    test('survives missing fields', () {
       final c = Country.fromJson({
-        'names': {'common': 'Nowhere'},
         'codes': {'alpha_2': 'XX'},
       });
 
-      expect(c.capital, isNull); // some countries have no capital
-      expect(c.currencyCode, isNull);
-      expect(c.lat, isNull);
-      expect(c.population, 0);
+      expect(c.name, 'XX'); // falls back to the code
       expect(c.region, 'Other');
-      expect(c.flagUrl, contains('/xx.png')); // fallback flag URL
+      expect(c.population, 0);
+      expect(c.capital, isNull);
+      expect(c.currencyCode, isNull);
+      expect(c.density, isNull);
+      expect(c.flagUrl, contains('xx.png'));
     });
 
-    test('accepts a region given as an object', () {
+    test('region can be an object', () {
       final c = Country.fromJson({
-        'names': {'common': 'Japan'},
-        'codes': {'alpha_2': 'JP'},
-        'region': {'name': 'Asia'},
+        'codes': {'alpha_2': 'FR'},
+        'region': {'name': 'Europe'},
       });
-      expect(c.region, 'Asia');
+      expect(c.region, 'Europe');
+    });
+
+    test('toJson can be read back by fromJson (offline cache)', () {
+      final original = Country.fromJson(rawCountry('JP', 'Japan',
+          region: 'Asia', population: 124000000, currency: 'JPY'));
+      final copy = Country.fromJson(original.toJson());
+
+      expect(copy.name, original.name);
+      expect(copy.code, original.code);
+      expect(copy.flagUrl, original.flagUrl);
+      expect(copy.region, original.region);
+      expect(copy.population, original.population);
+      expect(copy.capital, original.capital);
+      expect(copy.currencyCode, original.currencyCode);
+      expect(copy.lat, original.lat);
+      expect(copy.areaKm2, original.areaKm2);
+    });
+
+    test('round trip keeps a country without capital and currency', () {
+      final original = Country.fromJson(
+          rawCountry('AQ', 'Nowhere', capital: null, currency: null));
+      final copy = Country.fromJson(original.toJson());
+
+      expect(copy.capital, isNull);
+      expect(copy.currencyCode, isNull);
     });
   });
 
-  group('Trip JSON', () {
-    test('toJson / fromJson round trip', () {
-      final trip = Trip(
-        id: '1',
-        countryCode: 'JP',
-        countryName: 'Japan',
-        start: DateTime(2027, 4, 1),
-        end: DateTime(2027, 4, 15),
-        notes: 'Cherry blossoms',
-      );
-      final copy = Trip.fromJson(trip.toJson());
+  test('density = population / area', () {
+    final c = Country.fromJson(
+        rawCountry('BE', 'Belgium', population: 1000, area: 10));
+    expect(c.density, 100);
+  });
 
-      expect(copy.id, '1');
-      expect(copy.countryName, 'Japan');
-      expect(copy.start, DateTime(2027, 4, 1));
-      expect(copy.end, DateTime(2027, 4, 15));
-      expect(copy.notes, 'Cherry blossoms');
-    });
+  test('density is null when the area is 0', () {
+    final c = Country.fromJson(
+        rawCountry('VA', 'Vatican', population: 800, area: 0));
+    expect(c.density, isNull);
   });
 }

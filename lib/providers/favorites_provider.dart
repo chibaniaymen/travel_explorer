@@ -12,8 +12,12 @@ class FavoritesProvider extends ChangeNotifier {
   bool isFavorite(String code) => _codes.contains(code);
 
   Future<void> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    _codes.addAll(prefs.getStringList(_key) ?? []);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _codes.addAll(prefs.getStringList(_key) ?? []);
+    } catch (_) {
+      // storage not available: start with no favorites
+    }
     notifyListeners();
   }
 
@@ -24,7 +28,11 @@ class FavoritesProvider extends ChangeNotifier {
       _codes.add(code);
     }
     notifyListeners(); // UI first, disk after
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_key, _codes.toList());
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_key, _codes.toList());
+    } catch (_) {
+      // the favorite still works until the app is closed
+    }
   }
 }

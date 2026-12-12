@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/countries_provider.dart';
 
-/// Search field + region filter + sort (MS-02, MS-03).
+/// Search field + region filter + sort + favorites-only (MS-02, MS-03).
 /// The state lives in CountriesProvider; this widget only reads (to show)
 /// and calls setters (to do).
 class FilterBar extends StatefulWidget {
@@ -15,6 +15,12 @@ class FilterBar extends StatefulWidget {
 
 class _FilterBarState extends State<FilterBar> {
   late final TextEditingController _controller;
+
+  static const _sortLabels = {
+    SortOption.name: 'Name',
+    SortOption.population: 'Population',
+    SortOption.area: 'Area',
+  };
 
   @override
   void initState() {
@@ -77,18 +83,32 @@ class _FilterBarState extends State<FilterBar> {
                 ),
               ),
               const SizedBox(width: 12),
-              SegmentedButton<SortOption>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: SortOption.name, label: Text('Name')),
-                  ButtonSegment(
-                      value: SortOption.population, label: Text('Population')),
-                ],
-                selected: {p.sort},
-                onSelectionChanged: (s) =>
-                    context.read<CountriesProvider>().setSort(s.first),
+              FilterChip(
+                avatar: const Icon(Icons.favorite, size: 18),
+                label: const Text('Favorites'),
+                selected: p.favoritesOnly,
+                onSelected: (v) =>
+                    context.read<CountriesProvider>().setFavoritesOnly(v),
               ),
             ],
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                const Text('Sort by'),
+                const SizedBox(width: 8),
+                for (final entry in _sortLabels.entries) ...[
+                  ChoiceChip(
+                    label: Text(entry.value),
+                    selected: p.sort == entry.key,
+                    onSelected: (_) =>
+                        context.read<CountriesProvider>().setSort(entry.key),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
           ),
         ],
       ),

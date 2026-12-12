@@ -1,5 +1,5 @@
 name: travel_explorer
-description: Explore countries, check live weather and plan trips (Flutter, Provider, REST Countries v5).
+description: Explore countries, check live weather, convert a trip budget, plan trips and play a geography quiz (Flutter, Provider, REST Countries v5).
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -18,6 +18,20 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.0
+
+# Only needed to regenerate the icons: dart run flutter_launcher_icons
+# (the icons are already generated in android/, ios/ and web/)
+flutter_launcher_icons:
+  android: true
+  ios: true
+  web:
+    generate: true
+  image_path: "assets/icon.png"
+  remove_alpha_ios: true
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icon.png
+    - assets/logo.png

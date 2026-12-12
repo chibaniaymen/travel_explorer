@@ -31,6 +31,13 @@ class Country {
   final double? lng;
   final double? areaKm2;
 
+  /// Inhabitants per km², or null when the area is unknown.
+  double? get density {
+    final area = areaKm2;
+    if (area == null || area <= 0) return null;
+    return population / area;
+  }
+
   factory Country.fromJson(Map<String, dynamic> json) {
     final code = _str(_at(json['codes'], 'alpha_2')) ?? '';
     final population = json['population'];
@@ -38,8 +45,9 @@ class Country {
     return Country(
       name: _str(_at(json['names'], 'common')) ?? code,
       code: code,
+      // flagcdn.com is only the fallback when the API gives no flag URL
       flagUrl: _str(_at(json['flag'], 'url_png')) ??
-          'https://flags.restcountries.com/v5/w320/${code.toLowerCase()}.png',
+          'https://flagcdn.com/w320/${code.toLowerCase()}.png',
       region: _nameOf(json['region'], ['name', 'common', 'value']) ?? 'Other',
       population: population is num ? population.toInt() : 0,
       capital: _first(json['capitals'], ['name']),
@@ -49,6 +57,28 @@ class Country {
       areaKm2: _num(_at(json['area'], 'kilometers')),
     );
   }
+
+  /// Same shape as the API, so [Country.fromJson] can read it back
+  /// (used by the offline cache).
+  Map<String, dynamic> toJson() => {
+        'names': {'common': name},
+        'codes': {'alpha_2': code},
+        'flag': {'url_png': flagUrl},
+        'capitals': capital == null
+            ? <Map<String, dynamic>>[]
+            : [
+                {'name': capital}
+              ],
+        'region': region,
+        'population': population,
+        'currencies': currencyCode == null
+            ? <Map<String, dynamic>>[]
+            : [
+                {'code': currencyCode}
+              ],
+        'coordinates': {'lat': lat, 'lng': lng},
+        'area': {'kilometers': areaKm2},
+      };
 }
 
 dynamic _at(dynamic map, String key) => map is Map ? map[key] : null;

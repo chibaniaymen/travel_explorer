@@ -11,141 +11,305 @@ import '../widgets/flag_image.dart';
 import 'detail_screen.dart';
 import 'trip_form_screen.dart';
 
-/// Favorites + planned trips. Both tabs read providers directly: toggle a
-/// heart on Detail or Explore and this screen is already up to date (SM-03).
+/// Favorites + planned trips with countdown and packing checklist.
 class MyTripsScreen extends StatelessWidget {
   const MyTripsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('My Trips'),
-          bottom: const TabBar(
-            tabs: [
-              Tab(icon: Icon(Icons.favorite), text: 'Favorites'),
-              Tab(icon: Icon(Icons.flight_takeoff), text: 'Planned trips'),
-            ],
-          ),
+    final countries = context.watch<CountriesProvider>();
+    final favorites = context.watch<FavoritesProvider>();
+    final trips = context.watch<TripsProvider>().trips;
+
+    final favoriteCountries = [
+      for (final code in favorites.all)
+        if (countries.byCode(code) != null) countries.byCode(code)!,
+    ]..sort((a, b) => a.name.compareTo(b.name));
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('My trips')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const TripFormScreen()),
         ),
-        body: const TabBarView(
-          children: [_FavoritesTab(), _TripsTab()],
-        ),
+        icon: const Icon(Icons.add),
+        label: const Text('Plan a trip'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 96),
+        children: [
+          _Title('Favorites (${favoriteCountries.length})'),
+          if (favoriteCountries.isEmpty)
+            const _Empty('Tap the heart on a country to save it here.')
+          else
+            SizedBox(
+              height: 96,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                itemCount: favoriteCountries.length,
+                itemBuilder: (context, i) =>
+                    _FavoriteTile(country: favoriteCountries[i]),
+              ),
+            ),
+          _Title('Planned trips (${trips.length})'),
+          if (trips.isEmpty)
+            const _Empty('No trip yet. Use "Plan a trip" to create one.')
+          else
+            for (final trip in trips)
+              _TripCard(
+                key: ValueKey(trip.id),
+                trip: trip,
+                country: countries.byCode(trip.countryCode),
+              ),
+        ],
       ),
     );
   }
 }
 
-class _FavoritesTab extends StatelessWidget {
-  const _FavoritesTab();
+class _Title extends StatelessWidget {
+  const _Title(this.text);
+
+  final String text;
 
   @override
-  Widget build(BuildContext context) {
-    final codes = context.watch<FavoritesProvider>().all;
-    final countries = context.watch<CountriesProvider>();
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+      );
+}
 
-    if (codes.isEmpty) {
-      return const Center(child: Text('No favorites yet'));
-    }
-    return ListView(
-      children: [
-        for (final code in codes)
-          _FavoriteTile(code: code, country: countries.byCode(code)),
-      ],
-    );
-  }
+class _Empty extends StatelessWidget {
+  const _Empty(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Text(text),
+      );
 }
 
 class _FavoriteTile extends StatelessWidget {
-  const _FavoriteTile({required this.code, required this.country});
+  const _FavoriteTile({required this.country});
 
-  final String code;
-  final Country? country; // null if the list is not loaded (offline)
-
-  @override
-  Widget build(BuildContext context) {
-    final c = country;
-    return ListTile(
-      leading: SizedBox(
-        width: 48,
-        height: 32,
-        child: c == null
-            ? const Icon(Icons.flag_outlined)
-            : FlagImage(url: c.flagUrl),
-      ),
-      title: Text(c?.name ?? code),
-      subtitle: c == null ? null : Text(c.capital ?? 'N/A'),
-      trailing: IconButton(
-        icon: const Icon(Icons.favorite),
-        color: Colors.red,
-        onPressed: () => context.read<FavoritesProvider>().toggle(code),
-      ),
-      onTap: c == null
-          ? null
-          : () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => DetailScreen(country: c)),
-              ),
-    );
-  }
-}
-
-class _TripsTab extends StatelessWidget {
-  const _TripsTab();
+  final Country country;
 
   @override
   Widget build(BuildContext context) {
-    final trips = context.watch<TripsProvider>().trips;
-
-    if (trips.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'No trips planned yet.\nOpen a country and tap "Plan a trip".',
-            textAlign: TextAlign.center,
-          ),
-        ),
-      );
-    }
-    return ListView(
-      children: [for (final t in trips) _TripTile(trip: t)],
-    );
-  }
-}
-
-class _TripTile extends StatelessWidget {
-  const _TripTile({required this.trip});
-
-  final Trip trip;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: ListTile(
-        leading: const Icon(Icons.flight_takeoff),
-        title: Text(trip.countryName),
-        subtitle: Text(
-          '${formatDate(trip.start)} → ${formatDate(trip.end)}'
-          '${trip.notes.isEmpty ? '' : '\n${trip.notes}'}',
-        ),
-        isThreeLine: trip.notes.isNotEmpty,
-        trailing: IconButton(
-          tooltip: 'Delete trip',
-          icon: const Icon(Icons.delete_outline),
-          onPressed: () => context.read<TripsProvider>().remove(trip.id),
-        ),
+    return SizedBox(
+      width: 84,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(
-            builder: (_) => TripFormScreen(
-              countryCode: trip.countryCode,
-              countryName: trip.countryName,
-              trip: trip,
+          MaterialPageRoute(builder: (_) => DetailScreen(country: country)),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: FlagImage(url: country.flagUrl, width: 60, height: 40),
             ),
+            const SizedBox(height: 6),
+            Text(
+              country.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TripCard extends StatelessWidget {
+  const _TripCard({super.key, required this.trip, required this.country});
+
+  final Trip trip;
+  final Country? country; // null while the countries are not loaded
+
+  String _countdown(DateTime now) {
+    switch (trip.phaseAt(now)) {
+      case TripPhase.upcoming:
+        final d = trip.daysUntil(now);
+        return d == 1 ? 'Tomorrow' : 'In $d days';
+      case TripPhase.ongoing:
+        return 'Day ${trip.dayNumberAt(now)} of ${trip.totalDays}';
+      case TripPhase.past:
+        return 'Finished';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final phase = trip.phaseAt(now);
+    final scheme = Theme.of(context).colorScheme;
+    final total = trip.checklist.length;
+    final c = country;
+
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
+        leading: c == null
+            ? const Icon(Icons.flight_takeoff)
+            : ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: FlagImage(url: c.flagUrl, width: 40, height: 28),
+              ),
+        title: Text(trip.countryName),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${formatDate(trip.start)} → ${formatDate(trip.end)} · '
+              '${trip.nights} night(s)',
+            ),
+            Text(
+              _countdown(now),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: switch (phase) {
+                  TripPhase.ongoing => scheme.primary,
+                  TripPhase.upcoming => scheme.secondary,
+                  TripPhase.past => scheme.outline,
+                },
+              ),
+            ),
+          ],
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (trip.notes.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(trip.notes),
+            ),
+          if (total > 0) ...[
+            Text('Checklist ${trip.doneCount}/$total',
+                style: Theme.of(context).textTheme.labelLarge),
+            const SizedBox(height: 4),
+            LinearProgressIndicator(value: trip.doneCount / total),
+          ],
+          for (var i = 0; i < trip.checklist.length; i++)
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: trip.checklist[i].done,
+              title: Text(
+                trip.checklist[i].title,
+                style: trip.checklist[i].done
+                    ? const TextStyle(decoration: TextDecoration.lineThrough)
+                    : null,
+              ),
+              secondary: IconButton(
+                tooltip: 'Remove',
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: () =>
+                    context.read<TripsProvider>().removeItem(trip.id, i),
+              ),
+              onChanged: (_) =>
+                  context.read<TripsProvider>().toggleItem(trip.id, i),
+            ),
+          _AddItemField(tripId: trip.id),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton.icon(
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Edit'),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => TripFormScreen(trip: trip),
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Delete'),
+                onPressed: () => _confirmDelete(context),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(BuildContext context) async {
+    final trips = context.read<TripsProvider>();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete this trip?'),
+        content: Text('${trip.countryName}, ${formatDate(trip.start)}'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await trips.remove(trip.id);
+  }
+}
+
+class _AddItemField extends StatefulWidget {
+  const _AddItemField({required this.tripId});
+
+  final String tripId;
+
+  @override
+  State<_AddItemField> createState() => _AddItemFieldState();
+}
+
+class _AddItemFieldState extends State<_AddItemField> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _add() {
+    context.read<TripsProvider>().addItem(widget.tripId, _controller.text);
+    _controller.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: TextField(
+        controller: _controller,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _add(),
+        decoration: InputDecoration(
+          hintText: 'Add an item (sunscreen, tickets...)',
+          isDense: true,
+          border: const OutlineInputBorder(),
+          suffixIcon: IconButton(
+            tooltip: 'Add',
+            icon: const Icon(Icons.add),
+            onPressed: _add,
           ),
         ),
       ),

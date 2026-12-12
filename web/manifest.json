@@ -1,11 +1,11 @@
 {
-    "name": "travel_explorer",
-    "short_name": "travel_explorer",
+    "name": "Travel Explorer",
+    "short_name": "Travel Explorer",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#00796B",
+    "theme_color": "#00796B",
+    "description": "Explore countries, weather, budgets, trips and a geography quiz.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

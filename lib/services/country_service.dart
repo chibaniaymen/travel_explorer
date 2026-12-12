@@ -7,7 +7,12 @@ import 'http_utils.dart';
 /// REST Countries v5. The key is NEVER in the code:
 ///   flutter run --dart-define-from-file=env.json
 class CountryService {
-  static const _apiKey = String.fromEnvironment('RC_API_KEY');
+  CountryService({String? apiKey, HttpGet? get})
+      : _apiKey = apiKey ?? const String.fromEnvironment('RC_API_KEY'),
+        _get = get ?? http.get;
+
+  final String _apiKey;
+  final HttpGet _get;
 
   static const _fields = 'names.common,codes.alpha_2,flag.url_png,capitals,'
       'region,population,currencies,coordinates,area.kilometers';
@@ -28,7 +33,7 @@ class CountryService {
 
       while (more && offset < 300) {
         // safety cap: 3 requests = 1 full load
-        final res = await http.get(
+        final res = await _get(
           Uri.https('api.restcountries.com', '/countries/v5', {
             'limit': '100',
             'offset': '$offset',

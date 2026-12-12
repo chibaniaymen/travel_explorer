@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'providers/budget_provider.dart';
 import 'providers/countries_provider.dart';
+import 'providers/detail_provider.dart';
 import 'providers/favorites_provider.dart';
+import 'providers/quiz_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/trips_provider.dart';
-import 'screens/explore_screen.dart';
+import 'screens/splash_screen.dart';
 
 void main() {
   runApp(
@@ -21,6 +24,11 @@ void main() {
             lazy: false, create: (_) => TripsProvider()..load()),
         ChangeNotifierProvider(
             lazy: false, create: (_) => ThemeProvider()..load()),
+        ChangeNotifierProvider(
+            lazy: false, create: (_) => BudgetProvider()..load()),
+        ChangeNotifierProvider(
+            lazy: false, create: (_) => QuizProvider()..loadBest()),
+        ChangeNotifierProvider(create: (_) => DetailProvider()),
       ],
       child: const TravelExplorerApp(),
     ),
@@ -43,7 +51,7 @@ class TravelExplorerApp extends StatelessWidget {
         colorSchemeSeed: Colors.teal,
         brightness: Brightness.dark,
       ),
-      home: const ExploreScreen(),
+      home: const SplashScreen(),
     );
   }
 }

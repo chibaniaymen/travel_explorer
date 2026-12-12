@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/country.dart';
+import '../models/status.dart';
 import '../models/weather.dart';
-import '../services/api_exception.dart';
-import '../services/weather_service.dart';
+import '../providers/detail_provider.dart';
+import '../utils/format.dart';
 import 'error_view.dart';
+import 'section_card.dart';
+import 'weather_icon.dart';
 
-/// Second API chained from the country's coordinates (DH-05).
-/// The Future is created ONCE (initState), never in build().
+/// Current weather + 5-day forecast (Open-Meteo, chained from the
+/// country's coordinates).
 class WeatherCard extends StatefulWidget {
   const WeatherCard({super.key, required this.country});
 
@@ -18,74 +22,97 @@ class WeatherCard extends StatefulWidget {
 }
 
 class _WeatherCardState extends State<WeatherCard> {
-  final _service = WeatherService();
-  Future<Weather>? _future;
-
   @override
   void initState() {
     super.initState();
-    _start();
-  }
-
-  void _start() {
-    final lat = widget.country.lat;
-    final lng = widget.country.lng;
-    if (lat != null && lng != null) {
-      _future = _service.fetch(lat, lng);
-    }
+    // safe: DetailProvider does not notify before its first await
+    context.read<DetailProvider>().loadWeather(widget.country);
   }
 
   @override
   Widget build(BuildContext context) {
-    final future = _future;
+    final state = context.watch<DetailProvider>().weatherFor(widget.country.code);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final Widget body;
+    switch (state.status) {
+      case Status.loading:
+        body = const Padding(
+          padding: EdgeInsets.all(16),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      case Status.error:
+        final error = state.error;
+        body = ErrorView(
+          message: error?.message ?? 'Weather unavailable',
+          onRetry: (error?.canRetry ?? false)
+              ? () => context
+                  .read<DetailProvider>()
+                  .loadWeather(widget.country, force: true)
+              : null,
+        );
+      case Status.done:
+        body = _Forecast(forecast: state.data!);
+    }
+
+    return SectionCard(
+      title: 'Weather in ${widget.country.capital ?? widget.country.name}',
+      icon: Icons.wb_sunny_outlined,
+      child: body,
+    );
+  }
+}
+
+class _Forecast extends StatelessWidget {
+  const _Forecast({required this.forecast});
+
+  final Forecast forecast;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = forecast.current;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Text('Weather now', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            if (future == null)
-              const Text('No coordinates available for this country.')
-            else
-              FutureBuilder<Weather>(
-                future: future,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (snapshot.hasError) {
-                    final e = ApiException.from(snapshot.error!);
-                    return ErrorView(
-                      message: e.message,
-                      onRetry: e.canRetry ? () => setState(_start) : null,
-                    );
-                  }
-                  final w = snapshot.data!;
-                  return Row(
-                    children: [
-                      Icon(w.icon, size: 48),
-                      const SizedBox(width: 16),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${w.temperature.toStringAsFixed(1)} °C',
-                            style: Theme.of(context).textTheme.headlineSmall,
-                          ),
-                          Text(w.description),
-                          Text('Wind ${w.windSpeed.toStringAsFixed(1)} km/h'),
-                        ],
-                      ),
-                    ],
-                  );
-                },
-              ),
+            Icon(weatherIcon(now.code), size: 44),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${now.temperature.round()}°C',
+                    style: textTheme.headlineMedium),
+                Text('${now.description} · wind ${now.windSpeed.round()} km/h'),
+              ],
+            ),
           ],
         ),
-      ),
+        if (forecast.days.isNotEmpty) ...[
+          const Divider(height: 24),
+          Row(
+            children: [
+              for (final day in forecast.days)
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(weekdayShort(day.date), style: textTheme.labelMedium),
+                      const SizedBox(height: 4),
+                      Tooltip(
+                        message: day.description,
+                        child: Icon(weatherIcon(day.code), size: 24),
+                      ),
+                      const SizedBox(height: 4),
+                      Text('${day.max.round()}°', style: textTheme.labelLarge),
+                      Text('${day.min.round()}°', style: textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }
