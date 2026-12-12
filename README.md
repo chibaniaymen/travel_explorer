@@ -8,12 +8,17 @@ Atelier Flutter.
 
 ## Screenshots
 
-<!-- TODO: add your own screenshots here (Explore, Detail, My Trips) -->
-
-| Explore | Detail | My Trips |
+| Explore | Sort by population | Search + region filter |
 |---|---|---|
-| _screenshot_ | _screenshot_ | _screenshot_ |
+| ![Explore](screenshots/explore.png) | ![Population](screenshots/population.png) | ![Filters](screenshots/filters.png) |
 
+| Detail | Favorites | Planned trips |
+|---|---|---|
+| ![Detail](screenshots/detail.png) | ![Favorites](screenshots/favorites.png) | ![Trips](screenshots/trips.png) |
+
+| Light mode | Trip budget (personal twist) |
+|---|---|
+| ![Light mode](screenshots/light.png) | ![Budget](screenshots/budget.png) |
 ## APIs used
 
 | API | Used for | Key |
