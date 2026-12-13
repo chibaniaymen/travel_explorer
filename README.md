@@ -5,9 +5,11 @@
 A Flutter app to explore countries, check live weather, convert a travel
 budget, plan trips and test your geography.
 
-Chibeni Aymen, 3GLSI
+Atelier Flutter
+
 Polytech INTL 2026/2027
-Atelier Flutter.
+
+Chibeni Aymen, 3GLSI
 
 ## Screenshots
 
@@ -44,7 +46,7 @@ Atelier Flutter.
 1. Get a free API key on <https://restcountries.com>.
 2. Create `env.json` at the root of the project (it is git-ignored, never commit it):
    ```json
-   { "RC_API_KEY": "your_key_here" }
+   { "RC_API_KEY": "rc_live_ee8b5c4b0c274a4ba117fc0d87564316" }
    ```
    (`env.example.json` shows the format.)
 3. Run:
