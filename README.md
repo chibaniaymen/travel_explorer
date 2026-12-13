@@ -22,7 +22,17 @@
 | Travel quiz | Insights | Plan a trip |
 |---|---|---|
 | <img src="screenshots/quiz.png" width="260"> | <img src="screenshots/insights.png" width="260"> | <img src="screenshots/trip_form.png" width="260"> |
+### Search, filters and sorting
 
+| Search + region filter | Sort by population | Favorites only |
+|---|---|---|
+| <img src="screenshots/filters.png" width="260"> | <img src="screenshots/population.png" width="260"> | <img src="screenshots/favorites.png" width="260"> |
+
+### Trips, quiz and light mode
+
+| My trips (countdown + checklist) | Quiz setup | Quiz result | Light mode |
+|---|---|---|---|
+| <img src="screenshots/trips.png" width="200"> | <img src="screenshots/quiz_setup.png" width="200"> | <img src="screenshots/quiz_result.png" width="200"> | <img src="screenshots/light.png" width="200"> |
 ## APIs used
 
 | API | Used for | Key |
