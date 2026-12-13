@@ -89,9 +89,7 @@ test/                       models, services (fake HTTP), cache/provider logic, 
 **Detail**
 - Facts (capital, region, population, area, density, currency), Wikipedia
   text, current weather + 5-day forecast, favorite toggle, "Plan a trip".
-- Trip budget (personal twist): a daily budget in your home currency becomes
-  the destination currency, with the trip total. Currencies Frankfurter does
-  not support (TND...) use a fallback API instead of failing.
+- Trip budget: see "Personal twist" below.
 
 **My trips**
 - Favorites and planned trips: countdown ("In 12 days", "Day 3 of 7"),
@@ -110,6 +108,25 @@ Retry button, except invalid key (401) and quota reached (429), because
 retrying cannot fix them.
 
 **Bonus**: dark / light mode (remembered), Hero animation on flags, unit tests.
+
+## Personal twist: Trip budget
+
+On the Detail screen of any country, enter a **daily budget** in your home
+currency and a **number of days**. The app converts it into the destination's
+currency and shows the daily amount and the trip total.
+
+- The home currency, the daily budget and the number of days are saved
+  (`shared_preferences`).
+- Rates come from **Frankfurter** (European Central Bank).
+- Frankfurter supports only about 30 currencies (TND, EGP, MAD... are not
+  included). The supported list is checked **before** asking for a rate, so
+  no request is wasted on a 404. For an unsupported currency a **fallback API**
+  (open.er-api.com) is used, and the screen says which source gave the rate.
+  If no rate exists at all, a clear message is shown instead of a crash.
+- Code: `services/currency_service.dart`, `providers/budget_provider.dart`,
+  `widgets/budget_card.dart`.
+
+The quiz and the Insights screen are extra features added on top of the twist.
 
 ## Logo and app icon
 
