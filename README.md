@@ -1,34 +1,27 @@
-<p align="center"><img src="screenshots/logo.png" alt="Ch the Travel Explorer" width="320"></p>
+<p align="center">
+  <img src="screenshots/logo.png" alt="Ch the Travel Explorer" width="480">
+</p>
 
-# Travel Explorer
+<h1 align="center">Ch the Travel Explorer</h1>
 
-A Flutter app to explore countries, check live weather, convert a travel
-budget, plan trips and test your geography.
+<p align="center">
+  A Flutter app to explore countries, check live weather, convert a travel
+  budget, plan trips and test your geography.
+</p>
 
-Atelier Flutter
-
-Polytech INTL 2026/2027
-
-Chibeni Aymen, 3GLSI
+<p align="center">
+  Chibani Aymen, 3GLSI &middot; Polytech INTL 2026/2027 &middot; Atelier Flutter
+</p>
 
 ## Screenshots
 
-| Explore | Sort by population | Search + region filter |
+| Explore | Country detail | Weather + trip budget |
 |---|---|---|
-| ![Explore](screenshots/explore.png) | ![Population](screenshots/population.png) | ![Filters](screenshots/filters.png) |
+| <img src="screenshots/explore.png" width="260"> | <img src="screenshots/detail.png" width="260"> | <img src="screenshots/budget.png" width="260"> |
 
-| Detail | Favorites | Planned trips |
+| Travel quiz | Insights | Plan a trip |
 |---|---|---|
-| ![Detail](screenshots/detail.png) | ![Favorites](screenshots/favorites.png) | ![Trips](screenshots/trips.png) |
-
-| Light mode |
-|---|
-| ![Light mode](screenshots/light.png) |
-
-> These screenshots show the first version of the app. Retake them after
-> running the new version (bottom navigation, quiz, insights, budget) and
-> save them in `screenshots/` with the same names (add `budget.png`,
-> `quiz.png` and `insights.png` if you want to show the new screens).
+| <img src="screenshots/quiz.png" width="260"> | <img src="screenshots/insights.png" width="260"> | <img src="screenshots/trip_form.png" width="260"> |
 
 ## APIs used
 
@@ -46,7 +39,7 @@ Chibeni Aymen, 3GLSI
 1. Get a free API key on <https://restcountries.com>.
 2. Create `env.json` at the root of the project (it is git-ignored, never commit it):
    ```json
-   { "RC_API_KEY": "rc_live_ee8b5c4b0c274a4ba117fc0d87564316" }
+   { "RC_API_KEY": "your_key_here" }
    ```
    (`env.example.json` shows the format.)
 3. Run:
