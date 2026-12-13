@@ -49,7 +49,7 @@
 1. Get a free API key on <https://restcountries.com>.
 2. Create `env.json` at the root of the project (it is git-ignored, never commit it):
    ```json
-   { "RC_API_KEY": "rc_live_ee8b5c4b0c274a4ba117fc0d87564316" }
+   { "RC_API_KEY": "your_key_here" }
    ```
    (`env.example.json` shows the format.)
 3. Run:
